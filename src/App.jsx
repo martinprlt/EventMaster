@@ -1,10 +1,12 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { Simulator, formatTime } from './engine/Simulator';
+import { ManufacturingSimulator } from './engine/ManufacturingSimulator';
 import { ConfigPanel } from './components/ConfigPanel';
 import { academicPresets } from './presets';
 import { ControlPanel } from './components/ControlPanel';
 import { StatsPanel } from './components/StatsPanel';
 import { AdvancedTable } from './components/AdvancedTable';
+import { ManufacturingTable } from './components/ManufacturingTable';
 import { CheckpointsModal } from './components/CheckpointsModal';
 import { DiagramsModal } from './components/DiagramsModal';
 import { AcademicReportModal } from './components/AcademicReportModal';
@@ -51,7 +53,7 @@ function App() {
     
     const adjustedConfig = { ...config };
     if (adjustedConfig.timeUnit === 'min') {
-      const keysToScale = ['arrivalInterval', 'serviceTime', 'workTime', 'restTime', 'travelTime', 'maxWaitTime'];
+      const keysToScale = ['arrivalInterval', 'serviceTime', 'workTime', 'restTime', 'travelTime', 'maxWaitTime', 'packagingTime'];
       keysToScale.forEach(k => {
         if (adjustedConfig[k]) {
           adjustedConfig[k] = scaleTimeString(adjustedConfig[k], 60);
@@ -59,53 +61,60 @@ function App() {
       });
     }
     
-    const sim = new Simulator(adjustedConfig, flags, initialState);
+    let sim;
+    const isManufacturing = adjustedConfig.topology === 'MANUFACTURA' || flags.isManufacturing;
+    
+    if (isManufacturing) {
+      sim = new ManufacturingSimulator(adjustedConfig);
+    } else {
+      sim = new Simulator(adjustedConfig, flags, initialState);
 
-    // Convertir las reglas visuales a Checkpoints en el motor
-    checkpointRules.forEach(rule => {
-      if (rule.type === 'interval') {
-        const interval = rule.value;
-        const totalSimTime = adjustedConfig.maxTime;
-        const totalTriggers = Math.floor(totalSimTime / interval);
-        for(let i=1; i<=totalTriggers; i++) {
-          sim.addCheckpoint(`${rule.label} (#${i})`, s => s.clock >= s.config.startTime + (i * interval));
+      // Convertir las reglas visuales a Checkpoints en el motor
+      checkpointRules.forEach(rule => {
+        if (rule.type === 'interval') {
+          const interval = rule.value;
+          const totalSimTime = adjustedConfig.maxTime;
+          const totalTriggers = Math.floor(totalSimTime / interval);
+          for(let i=1; i<=totalTriggers; i++) {
+            sim.addCheckpoint(`${rule.label} (#${i})`, s => s.clock >= s.config.startTime + (i * interval));
+          }
+        } else if (rule.type === 'absolute') {
+          sim.addCheckpoint(rule.label, s => s.clock >= s.config.startTime + rule.value);
+        } else if (rule.type === 'break') {
+          sim.addCheckpoint(rule.label, s => {
+            const lastEvent = s.history[s.history.length - 1];
+            return lastEvent && lastEvent.eventType === 'SALIDA_SERVIDOR';
+          }, true);
+        } else if (rule.type === 'abandon') {
+          sim.addCheckpoint(rule.label, s => {
+            const lastEvent = s.history[s.history.length - 1];
+            return lastEvent && lastEvent.eventType === 'ABANDONO' && 
+                   s.stats.clientsAbandoned > 0 && 
+                   s.stats.clientsAbandoned % rule.value === 0;
+          }, true);
+        } else if (rule.type === 'break_n') {
+          sim.addCheckpoint(rule.label, s => {
+            const lastEvent = s.history[s.history.length - 1];
+            return lastEvent && lastEvent.eventType === 'SALIDA_SERVIDOR' && s.stats.workCycles === rule.value;
+          }, false);
+        } else if (rule.type === 'break_end_n') {
+          sim.addCheckpoint(rule.label, s => {
+            const lastEvent = s.history[s.history.length - 1];
+            return lastEvent && lastEvent.eventType === 'LLEGADA_SERVIDOR' && s.stats.restCycles === rule.value;
+          }, false);
+        } else if (rule.type === 'served_n') {
+          sim.addCheckpoint(rule.label, s => {
+            const lastEvent = s.history[s.history.length - 1];
+            return lastEvent && lastEvent.eventType === 'FIN_SERVICIO' && s.stats.clientsServed === rule.value;
+          }, false);
+        } else if (rule.type === 'abandon_n') {
+          sim.addCheckpoint(rule.label, s => {
+            const lastEvent = s.history[s.history.length - 1];
+            return lastEvent && lastEvent.eventType === 'ABANDONO' && s.stats.clientsAbandoned === rule.value;
+          }, false);
         }
-      } else if (rule.type === 'absolute') {
-        sim.addCheckpoint(rule.label, s => s.clock >= s.config.startTime + rule.value);
-      } else if (rule.type === 'break') {
-        sim.addCheckpoint(rule.label, s => {
-          const lastEvent = s.history[s.history.length - 1];
-          return lastEvent && lastEvent.eventType === 'SALIDA_SERVIDOR';
-        }, true);
-      } else if (rule.type === 'abandon') {
-        sim.addCheckpoint(rule.label, s => {
-          const lastEvent = s.history[s.history.length - 1];
-          return lastEvent && lastEvent.eventType === 'ABANDONO' && 
-                 s.stats.clientsAbandoned > 0 && 
-                 s.stats.clientsAbandoned % rule.value === 0;
-        }, true);
-      } else if (rule.type === 'break_n') {
-        sim.addCheckpoint(rule.label, s => {
-          const lastEvent = s.history[s.history.length - 1];
-          return lastEvent && lastEvent.eventType === 'SALIDA_SERVIDOR' && s.stats.workCycles === rule.value;
-        }, false);
-      } else if (rule.type === 'break_end_n') {
-        sim.addCheckpoint(rule.label, s => {
-          const lastEvent = s.history[s.history.length - 1];
-          return lastEvent && lastEvent.eventType === 'LLEGADA_SERVIDOR' && s.stats.restCycles === rule.value;
-        }, false);
-      } else if (rule.type === 'served_n') {
-        sim.addCheckpoint(rule.label, s => {
-          const lastEvent = s.history[s.history.length - 1];
-          return lastEvent && lastEvent.eventType === 'FIN_SERVICIO' && s.stats.clientsServed === rule.value;
-        }, false);
-      } else if (rule.type === 'abandon_n') {
-        sim.addCheckpoint(rule.label, s => {
-          const lastEvent = s.history[s.history.length - 1];
-          return lastEvent && lastEvent.eventType === 'ABANDONO' && s.stats.clientsAbandoned === rule.value;
-        }, false);
-      }
-    });
+      });
+    }
 
     setSimulator(sim);
     setCurrentState(sim.getCurrentState());
@@ -492,20 +501,27 @@ function App() {
         />
 
         {(() => {
+          const isManufacturing = config.topology === 'MANUFACTURA' || flags.isManufacturing;
           const ns = parseInt(config.numServers) || 1;
-          const colCount = 5 + ns * 2
+          const colCount = isManufacturing ? 8 : (5 + ns * 2
             + (flags.hasServerBreaks ? 3 : 0)
-            + (flags.hasClientAbandonment ? 4 : 0);
+            + (flags.hasClientAbandonment ? 4 : 0));
           const expanded = colCount > 9;
           return (
             <section className={`results-section${expanded ? ' results-expanded' : ''}`}>
               <div className="card">
                 <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <BarChart2 size={24} className="inline-icon" /> 
-                  Tabla de Simulación de Eventos Discretos
+                  {isManufacturing ? 'Tabla de Simulación - Manufactura Flexible' : 'Tabla de Simulación de Eventos Discretos'}
                 </h2>
                 {!currentState || currentState.history.length === 0 ? (
                   <p className="empty">Inicialice y ejecute la simulación</p>
+                ) : isManufacturing ? (
+                  <ManufacturingTable 
+                    history={currentState.history} 
+                    config={config}
+                    vocab={vocab}
+                  />
                 ) : (
                   <AdvancedTable 
                     history={currentState.history} 

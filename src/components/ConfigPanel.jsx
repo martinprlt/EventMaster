@@ -140,6 +140,7 @@ export function ConfigPanel({
                 <option value="AISLADOS">Aislados / Paralelos</option>
                 <option value="COLA_UNICA">Cola Única (Supermercado)</option>
                 <option value="ENCADENADOS">Sucesivos / Chained</option>
+                <option value="MANUFACTURA">Manufactura Flexible</option>
               </select>
             </label>
             <label>
@@ -171,6 +172,58 @@ export function ConfigPanel({
               </>
             )}
           </div>
+
+          {/* Manufactura Flexible */}
+          {config.topology === 'MANUFACTURA' && (
+            <div className="config-group">
+              <div className="config-group-header">
+                <h3>Manufactura Flexible</h3>
+                <InfoTooltip text="Configuración específica para el caso de manufactura: escáner óptico, buffer con capacidad limitada, y brazos robóticos empaquetadores." />
+              </div>
+              <label>
+                <span>ΔtLlegada — Cinta ({config.timeUnit === 'min' ? 'min' : 'seg'})</span>
+                <TimeField 
+                  value={config.arrivalInterval} 
+                  onChange={(val) => updateConfig('arrivalInterval', val)}
+                  distType={config.arrivalDistType || 'uniform'}
+                  onDistTypeChange={(val) => updateConfig('arrivalDistType', val)}
+                  placeholder="180"
+                />
+              </label>
+              <label>
+                <span>ΔtEsc — Escáner Óptico ({config.timeUnit === 'min' ? 'min' : 'seg'})</span>
+                <TimeField 
+                  value={config.serviceTime} 
+                  onChange={(val) => updateConfig('serviceTime', val)}
+                  distType={config.serviceDistType || 'uniform'}
+                  onDistTypeChange={(val) => updateConfig('serviceDistType', val)}
+                  placeholder="240 - 360"
+                />
+              </label>
+              <label>
+                <span>ΔtEmp — Empaque Robot ({config.timeUnit === 'min' ? 'min' : 'seg'})</span>
+                <TimeField 
+                  value={config.packagingTime} 
+                  onChange={(val) => updateConfig('packagingTime', val)}
+                  distType={config.packagingDistType || 'uniform'}
+                  onDistTypeChange={(val) => updateConfig('packagingDistType', val)}
+                  placeholder="720 - 1080"
+                />
+              </label>
+              <label>
+                <span>Capacidad Buffer (piezas)</span>
+                <input type="number" min="1" max="50" value={config.bufferCapacity || 8} onChange={(e) => updateConfig('bufferCapacity', parseInt(e.target.value) || 8)} />
+              </label>
+              <label>
+                <span>Timeout Sensor Seguridad ({config.timeUnit === 'min' ? 'min' : 'seg'})</span>
+                <input type="number" min="60" value={config.safetyTimeout || 720} onChange={(e) => updateConfig('safetyTimeout', parseInt(e.target.value) || 720)} />
+              </label>
+              <label>
+                <span>Cantidad de Robots</span>
+                <input type="number" min="1" max="5" value={config.numRobots || 2} onChange={(e) => updateConfig('numRobots', parseInt(e.target.value) || 2)} />
+              </label>
+            </div>
+          )}
 
           {/* Estado Inicial */}
           <div className="config-group">

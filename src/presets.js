@@ -598,5 +598,52 @@ export const academicPresets = {
       busyUntil: 0
     },
     checkpointRules: []
+  },
+  recuperatorio_2026: {
+    label: "Manufactura Flexible",
+    vocab: { 
+      client: "Piezas", 
+      arrive: "llega a cinta", 
+      served: "Empacadas", 
+      abandon: "Descartadas",
+      scanner: "Escáner Óptico",
+      buffer: "Cinta Intermedia",
+      robots: "Brazos Empacadores",
+      boxes: "Cajas Exportación"
+    },
+    config: {
+      maxTime: 28800,
+      startTime: 0,
+      arrivalInterval: '180',
+      serviceTime: '240 - 360',
+      packagingTime: '720 - 1080',
+      bufferCapacity: 8,
+      safetyTimeout: 720,
+      numRobots: 2,
+      numServers: 3,
+      topology: 'MANUFACTURA',
+      workTime: '0',
+      restTime: '0',
+      maxWaitTime: '0',
+      travelTime: '0'
+    },
+    flags: {
+      hasServerBreaks: false,
+      hasClientAbandonment: false,
+      hasPriority: false,
+      hasSecurityZone: false,
+      disableArrivals: false,
+      isManufacturing: true
+    },
+    initialState: {
+      clientsInQueue: 0,
+      vipClientsInQueue: 0,
+      initialWaitTime: 0,
+      serverBusy: false,
+      busyUntil: 0
+    },
+    checkpointRules: [
+      { id: 'cp-mfg-28800', type: 'absolute', value: 28800, label: 'Al finalizar la jornada (8h)' }
+    ]
   }
 };
