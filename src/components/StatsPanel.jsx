@@ -181,6 +181,12 @@ export function StatsPanel({ currentState, formatTime, vocab, startTime = 0, fla
               {currentState.stats.abandonedWaitingRoom !== undefined && (
                 <p><strong>Abandonos en Sala de Espera:</strong> {currentState.stats.abandonedWaitingRoom}</p>
               )}
+              {currentState.stats.contDesvioA !== undefined && currentState.stats.contDesvioA > 0 && (
+                <p><strong>Desviados Clase A (cola llena):</strong> {currentState.stats.contDesvioA}</p>
+              )}
+              {currentState.stats.clientesBAtendidos !== undefined && currentState.stats.clientesBAtendidos > 0 && (
+                <p><strong>Tiempo promedio espera Clase B:</strong> {(currentState.stats.tiempoEsperaB / currentState.stats.clientesBAtendidos).toFixed(1)} seg</p>
+              )}
             </div>
           </div>
         </div>

@@ -599,6 +599,41 @@ export const academicPresets = {
     },
     checkpointRules: []
   },
+  despacho_logistico: {
+    label: "Despacho Logístico Inteligente (Final)",
+    vocab: { client: "Pallets", arrive: "llega a zona", served: "Despachados", abandon: "Desviados" },
+    config: {
+      maxTime: 36000,        // 10 horas = 600 min
+      startTime: 28800,      // 08:00 h
+      arrivalInterval: '240', // 4 min constantes
+      serviceTime: '600 - 840', // Clase A: U[10,14] min
+      vipServiceTime: '480 - 720', // Clase B: U[8,12] min
+      workTime: '0',
+      restTime: '0',
+      maxWaitTime: 'Infinity',
+      travelTime: '0',
+      topology: 'COLA_UNICA',
+      numServers: 1,
+      classALimit: 10         // Capacidad max cola A
+    },
+    flags: {
+      hasServerBreaks: false,
+      hasClientAbandonment: false,
+      hasPriority: true,      // Habilita cola VIP (Clase B)
+      hasSecurityZone: false,
+      disableArrivals: false
+    },
+    initialState: {
+      clientsInQueue: 0,
+      vipClientsInQueue: 0,
+      initialWaitTime: 0,
+      serverBusy: false,
+      busyUntil: 0
+    },
+    checkpointRules: [
+      { id: 'cp-dl-36000', type: 'absolute', value: 36000, label: 'Al finalizar (10h = 600 min)' }
+    ]
+  },
   recuperatorio_2026: {
     label: "Manufactura Flexible",
     vocab: { 

@@ -301,7 +301,10 @@ export class Simulator {
       restCycles: 0,                      // Total de descansos de servidor completados
       totalArrivals: 0,                   // Total de arribos registrados en el sistema
       abandonedTotem: 0,                  // Abandonos por paciencia (10 min) en fila del tótem
-      abandonedWaitingRoom: 0             // Abandonos por falta de asiento (Sala de Espera)
+      abandonedWaitingRoom: 0,            // Abandonos por falta de asiento (Sala de Espera)
+      contDesvioA: 0,                     // Pallets Clase A desviados por cola llena (Despacho Logístico)
+      tiempoEsperaB: 0,                   // Acumulador de tiempo de espera de Clase B (Despacho Logístico)
+      clientesBAtendidos: 0               // Contador de Clase B atendidos para promediar espera
     };
 
     this.history = [];             // Historial paso a paso del estado para poblar las grillas y diagramas en la UI
@@ -639,8 +642,20 @@ export class Simulator {
         }
       } else {
         // Si no hay servidores disponibles, el cliente ingresa a la cola correspondiente
-        if (clientIsVip) this.queues.vip.push(client);
-        else this.queues.default.push(client);
+        if (clientIsVip) {
+          // Clase B: capacidad ilimitada, prioridad absoluta
+          this.queues.vip.push(client);
+        } else {
+          // Clase A: límite de capacidad (classALimit, default 10)
+          const limit = this.config.classALimit || 10;
+          if (this.queues.default.length >= limit) {
+            // Cola llena: pallet desviado instantáneamente
+            this.stats.contDesvioA++;
+            this.#recordHistory(historyEventType, `C${client.id} Clase A DESVIADO (cola llena)`);
+            return;
+          }
+          this.queues.default.push(client);
+        }
         this.#scheduleAbandonment(client);
         this.#recordHistory(historyEventType, `C${client.id} llega -> cola`);
       }
@@ -808,6 +823,13 @@ export class Simulator {
     this.stats.serviceCompletions++;
     server.clientsServed++;
     const client = server.clientInService;
+    
+    // Registrar tiempo de espera para Clase B (Despacho Logístico)
+    if (client.priority === ClientPriority.VIP) {
+      const tiempoEspera = this.clock - client.arrivalTime;
+      this.stats.tiempoEsperaB += tiempoEspera;
+      this.stats.clientesBAtendidos++;
+    }
     
     let nextAction = '';
 
